@@ -1,0 +1,120 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FF Guild Glory</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#10131d;color:white;
+ font-family:Arial,sans-serif;padding:20px
+}
+header{padding:20px 0}
+h1{color:#ffbd36}
+.subtitle{color:#aab0c0}
+.cards{
+ display:grid;grid-template-columns:repeat(2,1fr);
+ gap:12px;margin:22px 0
+}
+.card{
+ background:#202638;padding:18px;
+ border-radius:14px
+}
+.card h2{color:#ffbd36;font-size:25px}
+.panel{
+ background:#202638;padding:18px;
+ border-radius:14px;margin-top:15px
+}
+input{
+ width:100%;padding:13px;margin:7px 0;
+ border:0;border-radius:8px
+}
+button{
+ background:#ffbd36;color:#111;
+ border:0;padding:12px 18px;
+ border-radius:8px;font-weight:bold
+}
+table{width:100%;margin-top:15px;text-align:left}
+td,th{padding:10px;border-bottom:1px solid #41495c}
+</style>
+</head>
+<body>
+<header>
+<h1>🔥 FF GUILD GLORY</h1>
+<p class="subtitle">Free Fire Guild Management Dashboard</p>
+</header>
+
+<div class="cards">
+<div class="card">
+Guild Members
+<h2 id="members">0</h2>
+</div>
+<div class="card">
+Total Glory
+<h2 id="glory">0</h2>
+</div>
+</div>
+
+<div class="panel">
+<h3>🏆 Add Guild Member</h3>
+<input id="nickname" placeholder="Player Nickname">
+<input id="uid" placeholder="Player UID">
+<input id="score" type="number" placeholder="Glory">
+<button onclick="addMember()">Add Member</button>
+</div>
+
+<div class="panel">
+<h3>🥇 Guild Leaderboard</h3>
+<table>
+<thead>
+<tr><th>Rank</th><th>Player</th><th>Glory</th></tr>
+</thead>
+<tbody id="leaderboard"></tbody>
+</table>
+</div>
+
+<script>
+let players=[];
+
+function addMember(){
+ const nickname=document.getElementById('nickname').value.trim();
+ const uid=document.getElementById('uid').value.trim();
+ const glory=Number(document.getElementById('score').value);
+
+ if(!nickname||!uid||!Number.isSafeInteger(glory)||glory<0){
+ alert('Enter valid member details');
+ return;
+ }
+ if(players.some(p=>p.uid===uid)){
+ alert('UID already exists');
+ return;
+ }
+
+ players.push({nickname,uid,glory});
+ render();
+
+ document.getElementById('nickname').value='';
+ document.getElementById('uid').value='';
+ document.getElementById('score').value='';
+}
+
+function render(){
+ players.sort((a,b)=>b.glory-a.glory);
+ document.getElementById('members').textContent=players.length;
+ document.getElementById('glory').textContent=
+ players.reduce((sum,p)=>sum+p.glory,0);
+
+ document.getElementById('leaderboard').innerHTML=
+ players.map((p,i)=>`
+ <tr><td>${i+1}</td><td></td><td>${p.glory}</td></tr>
+ `).join('');
+
+ [...document.querySelectorAll('#leaderboard tr')].forEach((row,i)=>{
+ row.children[1].textContent=players[i].nickname;
+ });
+}
+</script>
+</body>
+</html>
