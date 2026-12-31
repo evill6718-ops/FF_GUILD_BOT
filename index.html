@@ -1,163 +1,297 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FF Guild Glory</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-body{margin:0;background:#101522;color:white;font-family:Arial;padding:20px}
+*{box-sizing:border-box}
+body{margin:0;background:#0d1422;color:#fff;font-family:Arial;padding:18px}
 main{max-width:850px;margin:auto}
 h1{color:#f5c542}
-.card{background:#1d293b;padding:18px;border-radius:12px;margin:15px 0}
-input,button{padding:12px;margin:5px 0;border:0;border-radius:7px;width:100%;box-sizing:border-box}
-button{background:#f5c542;font-weight:bold;cursor:pointer}
-.member{padding:12px;border-bottom:1px solid #39465a}
-.small{color:#aebbd0;font-size:13px}
+.card{background:#1b293d;padding:18px;border-radius:14px;margin:15px 0}
+input{width:100%;padding:13px;margin:7px 0;border:0;border-radius:8px}
+button{padding:13px;border:0;border-radius:8px;background:#f5c542;font-weight:bold;cursor:pointer;margin:5px 0;width:100%}
+.member{padding:13px;border-bottom:1px solid #43516a}
+.muted{color:#aab7cc}
+#status{color:#f5c542}
 </style>
 </head>
 <body>
 <main>
 <h1>🔥 FF GUILD GLORY</h1>
-<div id="login" class="card">
+
+<section id="loginPanel" class="card">
 <h2>Admin Login</h2>
-<input id="email" type="email" placeholder="Admin email">
-<input id="password" type="password" placeholder="Password">
-<button onclick="login()">Login</button>
-<p id="message"></p>
+<input id="adminEmail" type="email" placeholder="Admin Email">
+<input id="adminPassword" type="password" placeholder="Password">
+<button id="loginButton">LOGIN</button>
+<p id="loginMessage"></p>
+</section>
+
+<section id="dashboardPanel" hidden>
+<div class="card">
+<button id="logoutButton">LOGOUT</button>
+<h2>Guild Settings</h2>
+<input id="guildNameInput" placeholder="Guild Name">
+<input id="guildCodeInput" placeholder="Guild ID">
+<button id="saveGuildButton">SAVE GUILD</button>
 </div>
 
-<div id="dashboard" style="display:none">
 <div class="card">
-<button onclick="logout()">Logout</button>
-<h2>Guild Dashboard</h2>
-<input id="guildName" placeholder="Guild Name">
-<input id="guildCode" placeholder="Guild ID">
-<button onclick="saveGuild()">Save Guild</button>
+<h2>Add Guild Member</h2>
+<input id="playerName" placeholder="Player Nickname">
+<input id="playerUid" placeholder="Player UID">
+<input id="playerGlory" type="number" min="0" placeholder="Current Glory">
+<button id="addPlayerButton">ADD MEMBER</button>
 </div>
-<div class="card">
-<h2>Add Member</h2>
-<input id="nickname" placeholder="Player nickname">
-<input id="uid" placeholder="Player UID">
-<input id="glory" type="number" placeholder="Current glory">
-<button onclick="addMember()">Add Member</button>
-</div>
+
 <div class="card">
 <h2>Guild Statistics</h2>
-<p>Members: <b id="count">0</b></p>
-<p>Total Glory: <b id="total">0</b></p>
+<p>Members: <b id="memberCount">0</b></p>
+<p>Total Glory: <b id="totalGlory">0</b></p>
+<p id="status" class="muted"></p>
 </div>
+
 <div class="card">
-<h2>Leaderboard</h2>
-<div id="members"></div>
+<h2>🏆 Guild Leaderboard</h2>
+<div id="leaderboard"></div>
 </div>
-</div>
+</section>
 </main>
+
 <script>
 const SUPABASE_URL = "https://aqkttzgfdvksscmsgugt.supabase.co";
-const SUPABASE_KEY = "sb_publishable_q50ne5kCme-M5m-ZATKZAQ_pQdWhGs4";
-const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let guildId = null;
+const SUPABASE_KEY = "PASTE_YOUR_PUBLISHABLE_KEY";
 
-async function login(){
- const {error}=await db.auth.signInWithPassword({
-  email:document.getElementById("email").value,
-  password:document.getElementById("password").value
- });
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 
- if(error){
-  document.getElementById("message").textContent=error.message;
-  return;
- }
+const $ = id => document.getElementById(id);
+let currentGuildId = null;
 
- await start();
+function showStatus(message){
+  $("status").textContent = message;
 }
-async function start(){
- const {data,error}=await db.auth.getSession();
 
- if(error){
-  document.getElementById("message").textContent=error.message;
-  return;
- }
+async function startDashboard(){
+  const {data,error} = await db.auth.getSession();
 
- if(!data.session)return;
+  if(error){
+    $("loginMessage").textContent = error.message;
+    return;
+  }
 
- document.getElementById("login").style.display="none";
- document.getElementById("dashboard").style.display="block";
+  if(!data.session){
+    $("loginPanel").hidden = false;
+    $("dashboardPanel").hidden = true;
+    return;
+  }
 
- await loadGuild();
+  $("loginPanel").hidden = true;
+  $("dashboardPanel").hidden = false;
+
+  await loadGuild();
 }
+
+async function handleLogin(){
+  $("loginMessage").textContent = "Logging in...";
+
+  const email = $("adminEmail").value.trim();
+  const password = $("adminPassword").value;
+
+  const {error} = await db.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if(error){
+    $("loginMessage").textContent = error.message;
+    return;
+  }
+
+  $("loginMessage").textContent = "Login successful!";
+  await startDashboard();
 }
-async function logout(){
- await db.auth.signOut();
- location.reload();
+
+async function handleLogout(){
+  const {error} = await db.auth.signOut();
+
+  if(error){
+    showStatus(error.message);
+    return;
+  }
+
+  currentGuildId = null;
+  $("dashboardPanel").hidden = true;
+  $("loginPanel").hidden = false;
+  $("loginMessage").textContent = "Logged out.";
 }
-async function saveGuild(){
- const name=guildName.value.trim(), code=guildCode.value.trim();
- if(!name||!code)return alert("Enter guild details");
- const {data,error}=await db.from("guilds")
- .upsert({guild_name:name,guild_id:code},{onConflict:"guild_id"})
- .select().single();
- if(error)return alert(error.message);
- guildId=data.id;
- alert("Guild saved");
- await loadMembers();
-}
+
 async function loadGuild(){
- const {data,error}=await db.from("guilds").select("*").limit(1);
- if(error)return alert(error.message);
- if(data.length){
-  guildId=data[0].id;
-  guildName.value=data[0].guild_name;
-  guildCode.value=data[0].guild_id;
+  showStatus("Loading guild...");
+
+  const {data,error} = await db
+    .from("guilds")
+    .select("*")
+    .order("id")
+    .limit(1);
+
+  if(error){
+    showStatus("Guild loading error: " + error.message);
+    return;
+  }
+
+  if(data.length === 0){
+    currentGuildId = null;
+    showStatus("Create your guild first.");
+    return;
+  }
+
+  currentGuildId = data[0].id;
+  $("guildNameInput").value = data[0].guild_name;
+  $("guildCodeInput").value = data[0].guild_id;
+
   await loadMembers();
- }
 }
+
+async function saveGuild(){
+  const name = $("guildNameInput").value.trim();
+  const code = $("guildCodeInput").value.trim();
+
+  if(!name || !code){
+    showStatus("Enter Guild Name and Guild ID.");
+    return;
+  }
+
+  const {data,error} = await db
+    .from("guilds")
+    .upsert(
+      {guild_name:name,guild_id:code},
+      {onConflict:"guild_id"}
+    )
+    .select()
+    .single();
+
+  if(error){
+    showStatus("Save error: " + error.message);
+    return;
+  }
+
+  currentGuildId = data.id;
+  showStatus("Guild saved successfully!");
+  await loadMembers();
+}
+
 async function addMember(){
- if(!guildId)return alert("Save guild details first");
- const name=nickname.value.trim(), id=uid.value.trim();
- const amount=Number(glory.value);
- if(!name||!id||!Number.isFinite(amount)||amount<0)
- return alert("Enter valid member details");
- const {data,error}=await db.from("guild_members").insert({
-  guild_id:guildId,player_uid:id,nickname:name,total_glory:amount
- }).select().single();
- if(error)return alert(error.message);
- if(amount>0){
-  const {error:logError}=await db.from("glory_logs")
-  .insert({member_id:data.id,glory:amount});
-  if(logError)alert(logError.message);
- }
- nickname.value="";uid.value="";glory.value="";
- await loadMembers();
+  if(!currentGuildId){
+    showStatus("Save your guild first.");
+    return;
+  }
+
+  const nickname = $("playerName").value.trim();
+  const uid = $("playerUid").value.trim();
+  const glory = Number($("playerGlory").value);
+
+  if(!nickname || !uid || !Number.isFinite(glory) || glory < 0){
+    showStatus("Enter valid member details.");
+    return;
+  }
+
+  const {data,error} = await db
+    .from("guild_members")
+    .insert({
+      guild_id:currentGuildId,
+      player_uid:uid,
+      nickname:nickname,
+      total_glory:glory
+    })
+    .select()
+    .single();
+
+  if(error){
+    showStatus("Member error: " + error.message);
+    return;
+  }
+
+  if(glory > 0){
+    const {error:logError} = await db
+      .from("glory_logs")
+      .insert({member_id:data.id,glory:glory});
+
+    if(logError){
+      showStatus("Member added, but glory history failed: " + logError.message);
+    }
+  }
+
+  $("playerName").value = "";
+  $("playerUid").value = "";
+  $("playerGlory").value = "";
+
+  showStatus("Member added!");
+  await loadMembers();
 }
+
 async function loadMembers(){
- if(!guildId)return;
- const {data,error}=await db.from("guild_members")
- .select("*").eq("guild_id",guildId)
- .order("total_glory",{ascending:false});
- if(error)return alert(error.message);
- members.innerHTML="";
- let total=0;
- data.forEach((p,i)=>{
-  total+=Number(p.total_glory);
-  members.innerHTML+=`<div class="member">
-  #${i+1} <b>${escapeText(p.nickname)}</b>
-  <br><span class="small">UID: ${escapeText(p.player_uid)}</span>
-  <br>Glory: ${Number(p.total_glory).toLocaleString()}
-  </div>`;
- });
- count.textContent=data.length;
- document.getElementById("total").textContent=total.toLocaleString();
+  if(!currentGuildId) return;
+
+  const {data,error} = await db
+    .from("guild_members")
+    .select("*")
+    .eq("guild_id",currentGuildId)
+    .order("total_glory",{ascending:false});
+
+  if(error){
+    showStatus("Members loading error: " + error.message);
+    return;
+  }
+
+  let total = 0;
+  $("leaderboard").replaceChildren();
+
+  data.forEach((player,index)=>{
+    total += Number(player.total_glory);
+
+    const item = document.createElement("div");
+    item.className = "member";
+
+    const title = document.createElement("b");
+    title.textContent = "#" + (index+1) + " " + player.nickname;
+
+    const details = document.createElement("p");
+    details.className = "muted";
+    details.textContent =
+      "UID: " + player.player_uid + " | Glory: " +
+      Number(player.total_glory).toLocaleString();
+
+    item.append(title,details);
+    $("leaderboard").appendChild(item);
+  });
+
+  $("memberCount").textContent = data.length;
+  $("totalGlory").textContent = total.toLocaleString();
+
+  showStatus("Dashboard updated.");
 }
-function escapeText(s){
- return String(s).replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- }[c]));
-}
-db.auth.getSession().then(({data})=>{
- if(data.session)start();
+
+$("loginButton").addEventListener("click",handleLogin);
+$("logoutButton").addEventListener("click",handleLogout);
+$("saveGuildButton").addEventListener("click",saveGuild);
+$("addPlayerButton").addEventListener("click",addMember);
+
+db.auth.onAuthStateChange((event,session)=>{
+  if(event === "SIGNED_OUT"){
+    $("loginPanel").hidden = false;
+    $("dashboardPanel").hidden = true;
+  }
 });
+
+startDashboard();
 </script>
 </body>
 </html>
+  }
