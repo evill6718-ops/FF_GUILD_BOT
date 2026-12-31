@@ -62,10 +62,16 @@ let guildId = null;
 
 async function login(){
  const {error}=await db.auth.signInWithPassword({
-  email:email.value,password:password.value
+  email:document.getElementById("email").value,
+  password:document.getElementById("password").value
  });
- message.textContent=error?error.message:"Login successful";
- if(!error) await start();
+
+ if(error){
+  document.getElementById("message").textContent=error.message;
+  return;
+ }
+
+ await start();
 }
 async function start(){
  const {data:{user}}=await db.auth.getUser();
