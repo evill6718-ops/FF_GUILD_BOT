@@ -74,14 +74,20 @@ async function login(){
  await start();
 }
 async function start(){
- const {data:{session}}=await db.auth.getSession();
+ const {data,error}=await db.auth.getSession();
 
- if(!session)return;
+ if(error){
+  document.getElementById("message").textContent=error.message;
+  return;
+ }
+
+ if(!data.session)return;
 
  document.getElementById("login").style.display="none";
  document.getElementById("dashboard").style.display="block";
 
  await loadGuild();
+}
 }
 async function logout(){
  await db.auth.signOut();
